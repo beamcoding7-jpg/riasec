@@ -4,7 +4,7 @@ import Link from "next/link";
 import { HexagonMark } from "@/components/HexagonMark";
 import { ModeToggle } from "@/components/mode-toggle";
 import { TestFlow, type TestQuestion } from "@/components/test/TestFlow";
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { strings } from "@/lib/strings";
 
 export const metadata: Metadata = {
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 // ดึงคำถาม active เรียงตาม display_order ฝั่ง server (RSC) แล้วส่งให้ client wizard
 export default async function TestPage() {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data, error } = await supabase
     .from("riasec_questions")
     .select("id, text")

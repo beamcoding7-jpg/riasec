@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
 
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 
 // Health check: ยืนยันว่าแอปเชื่อมต่อ Supabase ได้จริง (ไม่เปิดเผยข้อมูลผู้ใช้)
+// ยิง query เบาที่สุดไปตารางสาธารณะ — เดิมใช้ auth.getUser() แต่ตอนนี้ไม่มีระบบล็อกอินแล้ว
 export async function GET() {
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.getUser();
+  const supabase = createPublicClient();
+  const { error } = await supabase.from("riasec_questions").select("id").limit(1);
 
-  // "Auth session missing" คือสถานะปกติตอนยังไม่ล็อกอิน = ถือว่าเชื่อมต่อได้
-  if (error && !/session|missing|Unauthorized|JWT/i.test(error.message)) {
+  if (error) {
     return NextResponse.json({ ok: false, reason: error.message }, { status: 502 });
   }
 
-  return NextResponse.json({ ok: true, authenticated: Boolean(data.user) });
+  return NextResponse.json({ ok: true });
 }

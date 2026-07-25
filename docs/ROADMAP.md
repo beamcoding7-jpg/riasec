@@ -134,9 +134,12 @@
 
 ---
 
-## Phase 6 — Auth & History
+## Phase 6 — Auth & History &nbsp;·&nbsp; ⚠️ *ถูกถอดออกทั้งหมดใน Phase 9*
 
-**🎯 Objective**: ผู้ใช้ล็อกอินเพื่อเก็บประวัติได้ และ upgrade จาก anonymous โดยไม่เสียผลเดิม
+> **สถานะปัจจุบัน: ระบบล็อกอินไม่มีอยู่แล้ว** — เนื้อหาด้านล่างเก็บไว้เป็นบันทึกประวัติเท่านั้น
+> `/account`, magic link, anonymous sign-in, การลบบัญชี ถูกลบออกใน Phase 9; `/history` ยังอยู่แต่เปลี่ยนไปอ่าน localStorage
+
+**🎯 Objective** *(เดิม)*: ผู้ใช้ล็อกอินเพื่อเก็บประวัติได้ และ upgrade จาก anonymous โดยไม่เสียผลเดิม
 
 **📋 Tasks**
 - [x] 6.1 **ล็อกอิน Email OTP** ผ่าน `updateUser({email})` + `verifyOtp(email_change)` (upgrade anonymous → permanent, uid เดิมคงอยู่) — *Google OAuth เลื่อนไป Phase 8 (ต้อง provision credential)*
@@ -196,7 +199,37 @@
 - [x] migration cron apply + `cron.job` active + advisor ไม่มีปัญหาใหม่ + regenerate types
 - [x] **E2E บน prod จริง (Chrome MCP @ `riasec-zeta.vercel.app`, มือถือ 390 + dark)**: landing/test/results/account/career-detail render · flow ทำเทส→Server Action→anon auth→insert→results ทำงานครบ (recommendation จาก DB) · ไม่มี console error · a11y fixes (chip ตัวอักษรดำ/radar) live
 - [x] **canonical fixed live**: sitemap 143 URL + robots + og:url/og:image/twitter:image ชี้ `riasec-zeta.vercel.app` (ยืนยันหลัง redeploy)
-- [ ] (optional) ตั้ง Supabase Site URL — *ไม่จำเป็นสำหรับ auth ปัจจุบัน: OTP กรอกรหัส ไม่มี `emailRedirectTo`*
+- [x] ~~(optional) ตั้ง Supabase Site URL~~ — *ไม่เกี่ยวข้องแล้วหลังถอด auth (Phase 9)*
+
+---
+
+## Phase 9 — ถอดระบบล็อกอินออกทั้งหมด
+
+**🎯 Objective**: เว็บใช้งานได้ครบโดยไม่มีบัญชีผู้ใช้เลย — ไม่เก็บ PII, ไม่มี cookie session, หน้าเนื้อหากลับมาเรนเดอร์ static ได้
+
+**🧭 การตัดสินใจหลัก**
+- ผลเทสยังเก็บใน `test_sessions` แต่ **ตัดคอลัมน์ `user_id`** และ **ลบ RLS policy ทั้งหมด** → เปิด RLS ไว้แต่ไม่มี policy = anon key แตะไม่ได้เลย เข้าถึงได้เฉพาะ `service_role` ฝั่ง server
+- ความเป็นส่วนตัวของผลมาจาก **uuid ที่เดาไม่ได้ (unlisted link)** ไม่ใช่ `auth.uid()` — ใครถือลิงก์เปิดได้ (สื่อสารในหน้า privacy แล้ว)
+- **ประวัติย้ายไป localStorage** (`lib/history.ts` + `useSyncExternalStore`) — ไม่ยิง DB, ไม่มี PII, sync ข้ามแท็บ
+- **Turnstile ย้ายมา verify เอง** ใน Server Action ผ่าน Cloudflare siteverify (เดิม Supabase Auth ตรวจให้ตอน `signInAnonymously`)
+
+**📋 Tasks**
+- [x] 9.1 **Migration `20260725120000_remove_auth.sql`**: drop 4 RLS policies → drop FK/index/column `user_id` → unschedule + drop `delete_old_anonymous_users` → เพิ่ม `delete_old_test_sessions` + cron 365 วัน
+- [x] 9.2 **ล้างข้อมูลเดิม**: `test_sessions` 16 rows + `auth.users` 10 คน (anon 8) → 0/0 + regenerate types
+- [x] 9.3 **ชั้น client เหลือ 2 ตัว**: ลบ `lib/supabase/{server,client,middleware}.ts` + `proxy.ts`; `anon.ts` → `public.ts` (`createPublicClient`); ถอด `@supabase/ssr` ออกจาก dependency
+- [x] 9.4 **`submitTest` ใหม่**: ตัด `signInAnonymously()`/`user_id`; อ่านคำถามด้วย public client + insert ด้วย admin client; ตรวจ Turnstile ผ่าน `lib/turnstile-server.ts` (`TURNSTILE_SECRET_KEY`)
+- [x] 9.5 **หน้าผล**: อ่านด้วย `service_role` + validate uuid ก่อน query; ตัด CTA ชวนล็อกอิน; เพิ่ม `SaveToHistory` เขียนประวัติลงเครื่อง
+- [x] 9.6 **`/history` เป็น client-side**: `HistoryList` + `RemoveHistoryButton` อ่าน/ลบจาก localStorage; ลบ Server Action
+- [x] 9.7 **ลบไฟล์ auth**: `app/account`, `app/auth`, `components/auth`, `lib/auth` (ย้าย `sessionIdSchema` → `lib/test/schema.ts` พร้อมเทส); health route เลิกใช้ `auth.getUser()`
+- [x] 9.8 **UI/copy/เอกสาร**: `SiteHeader` เลิก async (ปลดล็อก static rendering); `strings.ts` ตัด block `account`/CTA/signIn + เขียน privacy ใหม่ให้ตรงความจริง; CLAUDE.md + ROADMAP + `.env.example` + CI
+
+**📦 Deliverables**: เว็บไม่มีระบบล็อกอิน · `test_sessions` ไม่ผูกบุคคล · ประวัติบนเครื่อง · retention cron 365 วัน
+
+**✅ Verification / DoD**
+- [x] typecheck / lint / test (44) / build เขียว — **หน้าเนื้อหากลับมา static (○)** แล้ว (`/`, `/about`, `/history`, `/privacy`, `/test`, `/universities`) เพราะไม่มีการอ่าน auth cookie อีก
+- [ ] E2E: ทำเทส → ผล → ประวัติ → เปิดลิงก์ผลใน incognito ได้
+- [ ] `/account` + `/auth/confirm` = 404 · `test_sessions` ยิงด้วย anon key แล้วไม่ได้ข้อมูล
+- [ ] ⚠️ **ตั้ง `SUPABASE_SERVICE_ROLE_KEY` บน Vercel ทุก environment ก่อน deploy** — ไม่มี = ทำเทสไม่ได้ทั้งเว็บ
 
 ---
 
@@ -209,9 +242,10 @@
 | 3 | Scoring Engine (pure) | ✅ เสร็จ | 23 tests เขียว + Holland code ถูกต้อง (deterministic) |
 | 4 | Test-taking Flow (UI) | ✅ เสร็จ | ทำเทส mobile ครบ → บันทึก session (anon) → ไปหน้าผลเบื้องต้น (e2e ผ่าน) |
 | 5 | Results & Recommendation | ✅ เสร็จ | radar + บุคลิก + คำแนะนำสาย/อาชีพ/สาขา + เหตุผลจาก DB (e2e m3+m4_6 ผ่าน) |
-| 6 | Auth & History | ✅ เสร็จ | Email OTP upgrade (uid คงอยู่) + /history + ลบผล/ลบบัญชี (cascade) — e2e + DB ยืนยัน |
+| 6 | ~~Auth & History~~ | ⛔ ถอดออก (Phase 9) | เคยเสร็จ: Email OTP upgrade + /history + ลบบัญชี — ระบบล็อกอินถูกลบทั้งหมดแล้ว |
 | 7 | ขยายคลังข้อมูล | ✅ เสร็จ | 54 มหาลัย + directory · อาชีพ 72 · สาขา 66 · detail อาชีพ/สาขา · ทุกมิติไม่ว่าง — e2e ผ่าน |
 | 8 | Polish & Hardening | ✅ เสร็จ (live) · optional เหลือ Turnstile/custom domain | landing/SEO/a11y/security + Chrome a11y audit (Lighthouse 100) + deploy prod (auto ผ่าน GitHub, `riasec-zeta.vercel.app`) + แก้ canonical + E2E บน prod ผ่าน · เหลือ activate Turnstile (optional) |
+| 9 | ถอดระบบล็อกอิน | 🔄 กำลังทำ | ไม่มีบัญชีผู้ใช้ · ผล = unlisted link (service_role) · ประวัติ localStorage · retention 365 วัน |
 
 > อัปเดตช่อง "สถานะ" เป็น `🔄 กำลังทำ` / `✅ เสร็จ` เมื่อความคืบหน้าเปลี่ยน
 

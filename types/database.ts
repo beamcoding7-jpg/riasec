@@ -275,7 +275,6 @@ export type Database = {
           holland_code: string | null;
           id: string;
           scores: Json | null;
-          user_id: string;
         };
         Insert: {
           answers: Json;
@@ -284,7 +283,6 @@ export type Database = {
           holland_code?: string | null;
           id?: string;
           scores?: Json | null;
-          user_id?: string;
         };
         Update: {
           answers?: Json;
@@ -293,7 +291,6 @@ export type Database = {
           holland_code?: string | null;
           id?: string;
           scores?: Json | null;
-          user_id?: string;
         };
         Relationships: [];
       };
@@ -335,7 +332,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      delete_old_anonymous_users: { Args: never; Returns: undefined };
+      delete_old_test_sessions: { Args: never; Returns: undefined };
     };
     Enums: {
       riasec_dimension: "R" | "I" | "A" | "S" | "E" | "C";

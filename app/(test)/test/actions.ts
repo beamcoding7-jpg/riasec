@@ -3,14 +3,16 @@
 import { redirect } from "next/navigation";
 
 import { computeRiasecResult, type QuestionMeta } from "@/lib/riasec";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createPublicClient } from "@/lib/supabase/public";
 import { strings } from "@/lib/strings";
 import { submitTestSchema, type SubmitTestInput } from "@/lib/test/schema";
+import { verifyTurnstileToken } from "@/lib/turnstile-server";
 import type { Json } from "@/types/database";
 
 type SubmitResult = { error: string };
 
-// รับคำตอบ → (validate → ensure session → คำนวณฝั่ง server → บันทึก) → redirect ไปหน้าผล
+// รับคำตอบ → (validate → ตรวจ CAPTCHA → คำนวณฝั่ง server → บันทึก) → redirect ไปหน้าผล
 // คืนค่า { error } เมื่อล้มเหลว; สำเร็จจะ redirect (throw) ไม่คืนค่า
 export async function submitTest(input: SubmitTestInput): Promise<SubmitResult | undefined> {
   // 1) validate ที่ขอบ — อย่าเชื่อ client (§7.4)
@@ -18,22 +20,13 @@ export async function submitTest(input: SubmitTestInput): Promise<SubmitResult |
   if (!parsed.success) return { error: strings.test.incomplete };
   const { answers, gradeLevel, captchaToken } = parsed.data;
 
-  const supabase = await createClient();
-
-  // 2) ต้องมี session ก่อน insert (RLS ต้อง role authenticated) —
-  //    ยังไม่ล็อกอิน → สร้าง anonymous user ตอนนี้เท่านั้น (ลด anon ที่เริ่มแล้วไม่ทำจบ)
-  const { data: userData } = await supabase.auth.getUser();
-  let userId = userData.user?.id;
-  if (!userId) {
-    // ส่ง captchaToken ให้ Supabase ตรวจ (เมื่อเปิด CAPTCHA protection) — กัน bot สร้าง anon รัว
-    const { data: anon, error: anonError } = await supabase.auth.signInAnonymously(
-      captchaToken ? { options: { captchaToken } } : undefined,
-    );
-    if (anonError || !anon.user) return { error: strings.test.error };
-    userId = anon.user.id;
+  // 2) กัน bot ยิง submit รัวจน DB บวม (ข้ามอัตโนมัติเมื่อไม่ได้ตั้ง secret)
+  if (!(await verifyTurnstileToken(captchaToken))) {
+    return { error: strings.test.captchaFailed };
   }
 
   // 3) โหลดคำถาม active เป็น source of truth แล้วคำนวณเอง (ไม่เชื่อ scores จาก client)
+  const supabase = createPublicClient();
   const { data: questions, error: questionsError } = await supabase
     .from("riasec_questions")
     .select("id, dimension")
@@ -53,11 +46,10 @@ export async function submitTest(input: SubmitTestInput): Promise<SubmitResult |
   // 4) คำนวณผล (pure, deterministic)
   const result = computeRiasecResult(metas, answers);
 
-  // 5) บันทึกผล — user_id ผูก auth.uid() เสมอ
-  const { data: inserted, error: insertError } = await supabase
+  // 5) บันทึกผล — ต้องใช้ service_role เพราะ test_sessions ไม่เปิด policy ให้ anon key
+  const { data: inserted, error: insertError } = await createAdminClient()
     .from("test_sessions")
     .insert({
-      user_id: userId,
       answers: answers as Json,
       scores: result.scores as Json,
       holland_code: result.hollandCode,

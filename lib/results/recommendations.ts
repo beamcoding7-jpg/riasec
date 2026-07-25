@@ -2,12 +2,12 @@
 // อ่านอย่างเดียวจากตาราง content (RLS = public read); ไม่ trust ข้อมูลจาก client
 import { matchEntities, type MatchMapRow } from "@/lib/riasec";
 import { strings } from "@/lib/strings";
-import type { createClient } from "@/lib/supabase/server";
+import type { createPublicClient } from "@/lib/supabase/public";
 import type { RiasecDimension } from "@/types";
 
 import type { Recommendation, RecommendationBody } from "@/components/results/RecommendationCard";
 
-type Supabase = Awaited<ReturnType<typeof createClient>>;
+type Supabase = ReturnType<typeof createPublicClient>;
 
 // รวมขั้นตอนซ้ำ: แปลง map rows + entity lookup → Recommendation[] เรียงตามความเหมาะ
 function buildRecommendations<E extends { id: string }>(

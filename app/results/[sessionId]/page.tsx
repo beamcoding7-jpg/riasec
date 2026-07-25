@@ -6,13 +6,16 @@ import { DimensionSummary } from "@/components/results/DimensionSummary";
 import { dimColors } from "@/components/results/dim-colors";
 import { RecommendationSection } from "@/components/results/RecommendationSection";
 import { RiasecRadar } from "@/components/results/RiasecRadar";
+import { SaveToHistory } from "@/components/results/SaveToHistory";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { RIASEC_DIMENSIONS, rankDimensions } from "@/lib/riasec";
 import { getCareerRecs, getMajorRecs, getTrackRecs } from "@/lib/results/recommendations";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createPublicClient } from "@/lib/supabase/public";
 import { strings } from "@/lib/strings";
+import { sessionIdSchema } from "@/lib/test/schema";
 import { cn } from "@/lib/utils";
 import type { RiasecDimension } from "@/types";
 
@@ -33,16 +36,21 @@ type Props = { params: Promise<{ sessionId: string }> };
 
 export default async function ResultsPage({ params }: Props) {
   const { sessionId } = await params;
-  const supabase = await createClient();
 
-  // อ่านเฉพาะของเจ้าของ — RLS (auth.uid() = user_id) กันเห็นผลคนอื่น
-  const { data: session, error } = await supabase
-    .from("test_sessions")
-    .select("holland_code, scores, grade_level")
-    .eq("id", sessionId)
-    .maybeSingle();
+  // อ่านผลผ่าน service_role ฝั่ง server เท่านั้น (test_sessions ไม่เปิด policy ให้ anon key)
+  // ความเป็นส่วนตัวมาจาก uuid ที่เดาไม่ได้ — ใครถือลิงก์ก็เปิดได้ (unlisted link)
+  // validate ก่อน query กัน Postgres error เมื่อ URL ไม่ใช่ uuid
+  const parsedId = sessionIdSchema.safeParse(sessionId);
+  const query = parsedId.success
+    ? await createAdminClient()
+        .from("test_sessions")
+        .select("holland_code, scores, grade_level, created_at")
+        .eq("id", parsedId.data)
+        .maybeSingle()
+    : null;
+  const session = query?.error ? null : (query?.data ?? null);
 
-  if (error || !session) {
+  if (!session) {
     return (
       <ResultsShell center>
         <div className="space-y-6 text-center">
@@ -64,12 +72,6 @@ export default async function ResultsPage({ params }: Props) {
     );
   }
 
-  // สถานะล็อกอิน — โชว์ CTA ชวนเก็บผลเฉพาะตอนยังเป็น anonymous
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  const isAnonymous = !!user?.is_anonymous;
-
   const scores = (session.scores ?? {}) as Partial<Record<RiasecDimension, number>>;
 
   // top-3 ของผู้ใช้ = holland_code (authoritative จากตอน submit); fallback = จัดอันดับจาก scores
@@ -86,6 +88,8 @@ export default async function ResultsPage({ params }: Props) {
 
   // ดึงคำแนะนำตามช่วงชั้น (CLAUDE.md §2)
   // m3 → สาย + อาชีพภาพกว้าง ; m4_6 → อาชีพ + คณะ/สาขา
+  // ใช้ public client (least privilege) — service_role แตะเฉพาะ test_sessions เท่านั้น
+  const supabase = createPublicClient();
   const [tracks, careers, majors] =
     grade === "m3"
       ? await Promise.all([
@@ -199,20 +203,13 @@ export default async function ResultsPage({ params }: Props) {
           </>
         )}
 
-        {/* CTA ชวนล็อกอินเก็บผล — เฉพาะตอนยังไม่ล็อกอิน (§7.8 ไม่บังคับ) */}
-        {isAnonymous && (
-          <Card className="bg-accent/40 ring-accent/60">
-            <CardContent className="space-y-3 text-center">
-              <div className="space-y-1">
-                <h2 className="font-semibold">{strings.results.saveCtaTitle}</h2>
-                <p className="text-muted-foreground text-sm">{strings.results.saveCtaDesc}</p>
-              </div>
-              <Button asChild className="h-11">
-                <Link href="/account">{strings.results.saveCtaButton}</Link>
-              </Button>
-            </CardContent>
-          </Card>
-        )}
+        {/* เก็บผลนี้ลงประวัติบนเครื่อง (ไม่มีบัญชีผู้ใช้ — ดู lib/history.ts) */}
+        <SaveToHistory
+          id={sessionId}
+          createdAt={session.created_at}
+          hollandCode={topDims.join("")}
+          grade={grade}
+        />
 
         <p className="text-muted-foreground bg-muted/50 rounded-lg p-3 text-center text-sm">
           {strings.results.note}

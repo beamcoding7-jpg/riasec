@@ -7,7 +7,7 @@ import { dimColors } from "@/components/results/dim-colors";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
 import type { RiasecDimension } from "@/types";
@@ -16,7 +16,7 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data } = await supabase
     .from("majors")
     .select("name, what_you_learn")
@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function MajorDetailPage({ params }: Props) {
   const { slug } = await params;
-  const supabase = await createClient();
+  const supabase = createPublicClient();
 
   const { data: major } = await supabase
     .from("majors")
@@ -177,7 +177,7 @@ export default async function MajorDetailPage({ params }: Props) {
   );
 }
 
-type Supabase = Awaited<ReturnType<typeof createClient>>;
+type Supabase = ReturnType<typeof createPublicClient>;
 
 async function getRelatedCareers(supabase: Supabase, dim: RiasecDimension) {
   const { data } = await supabase

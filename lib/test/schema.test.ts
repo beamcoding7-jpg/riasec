@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { gradeLevelSchema, submitTestSchema } from "@/lib/test/schema";
+import { gradeLevelSchema, sessionIdSchema, submitTestSchema } from "@/lib/test/schema";
 
 // uuid ตัวอย่างที่ถูก format (ใช้เป็น key ของ answers)
 const UUID = "123e4567-e89b-12d3-a456-426614174000";
@@ -42,5 +42,19 @@ describe("submitTestSchema", () => {
     expect(
       submitTestSchema.safeParse({ answers: { "not-a-uuid": 3 }, gradeLevel: "m3" }).success,
     ).toBe(false);
+  });
+});
+
+// sessionId มาจาก URL (/results/[sessionId]) — ต้องกรองก่อนส่งเข้า query
+// ไม่งั้น Postgres โยน error (invalid input syntax for type uuid)
+describe("sessionIdSchema", () => {
+  it("ผ่านเมื่อเป็น uuid ที่ถูกต้อง", () => {
+    expect(sessionIdSchema.safeParse(UUID).success).toBe(true);
+  });
+
+  it("ปฏิเสธค่าที่ไม่ใช่ uuid", () => {
+    for (const bad of ["", "abc", "123", "123e4567-e89b-12d3-a456", "  "]) {
+      expect(sessionIdSchema.safeParse(bad).success).toBe(false);
+    }
   });
 });

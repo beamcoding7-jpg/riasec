@@ -4,8 +4,9 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/types/database";
 
-// Supabase client แบบ service_role — ใช้เฉพาะฝั่ง server สำหรับงาน admin เท่านั้น
-// (ตอนนี้ใช้ลบบัญชีผู้ใช้ตัวเองผ่าน Server Action — client ลบ auth.users ของตัวเองไม่ได้)
+// Supabase client แบบ service_role — ใช้เฉพาะฝั่ง server เท่านั้น
+// หน้าที่เดียว: อ่าน/เขียนตาราง test_sessions ซึ่งเปิด RLS ไว้แต่ไม่มี policy ให้ client เลย
+// (หลังถอดระบบล็อกอิน ผลเทสไม่ผูกกับบัญชี → ป้องกันด้วยการล็อกตารางจาก anon key แทน auth.uid())
 // ⚠️ คีย์นี้ bypass RLS ทั้งหมด: `import "server-only"` กันไม่ให้หลุดเข้า client bundle,
 //    และ SUPABASE_SERVICE_ROLE_KEY ต้องไม่มี NEXT_PUBLIC_ นำหน้า (CLAUDE.md §7.3/§7.4)
 export function createAdminClient() {

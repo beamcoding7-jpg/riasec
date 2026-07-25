@@ -7,7 +7,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { RIASEC_DIMENSIONS } from "@/lib/riasec";
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
 import type { RiasecDimension } from "@/types";
@@ -20,7 +20,7 @@ function isDimension(c: string): c is RiasecDimension {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data } = await supabase
     .from("careers")
     .select("name, short_desc")
@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function CareerDetailPage({ params }: Props) {
   const { slug } = await params;
-  const supabase = await createClient();
+  const supabase = createPublicClient();
 
   const { data: career } = await supabase
     .from("careers")
@@ -159,7 +159,7 @@ export default async function CareerDetailPage({ params }: Props) {
   );
 }
 
-type Supabase = Awaited<ReturnType<typeof createClient>>;
+type Supabase = ReturnType<typeof createPublicClient>;
 
 async function getRelatedMajors(supabase: Supabase, dim: RiasecDimension) {
   const { data } = await supabase

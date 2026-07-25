@@ -21,7 +21,7 @@
 **กฎเหล็กของโปรเจกต์: ทุกอย่างต้องฟรี ไม่มีค่าใช้จ่าย** (ดูข้อ 7.1)
 
 **การตัดสินใจหลักที่ยืนยันแล้ว (บันทึกไว้เพื่อไม่ต้องถามซ้ำ):**
-- **Auth**: ล็อกอินแบบ *optional* — ทำเทสได้โดยไม่ต้องล็อกอิน, ล็อกอิน (Google/email) เพื่อบันทึกประวัติผล
+- **Auth**: *ไม่มีระบบล็อกอินเลย* — ทำเทสได้ทันที; ผลเปิดซ้ำผ่านลิงก์ `/results/<uuid>` (unlisted link) และประวัติเก็บใน localStorage ของเครื่องผู้ใช้ (ดู 7.2)
 - **Recommendation engine**: *Rule-based + ฐานข้อมูลคัดสรร* (ไม่ใช้ LLM, ไม่มีค่า API, ผลนิ่ง)
 - **Theme**: *Indigo/Violet + accent สดใส* รองรับ dark mode
 - **ภาษา**: *ไทยอย่างเดียว (MVP)* — ยังไม่ตั้ง i18n framework แต่แยก content ออกจาก code
@@ -69,7 +69,7 @@ RIASEC แบ่งบุคลิกภาพเชิงอาชีพเป�
 | Icons | **lucide-react** | ชุดไอคอนมาตรฐานของ shadcn |
 | Font ไทย | **`next/font` + Noto Sans Thai / IBM Plex Sans Thai** | อ่านง่ายบนมือถือ, ฟรี, self-host (ไม่พึ่ง external) |
 | Database | **Supabase Postgres + Row Level Security** | กำหนดมาแล้ว |
-| Auth | **Supabase Auth ผ่าน `@supabase/ssr`** | optional login: Anonymous Sign-in → `linkIdentity()` เป็น Google/email (ดู 7.2) |
+| Auth | **ไม่มี** | ถอดออกแล้ว — ไม่มีบัญชีผู้ใช้/cookie session; ผลเทสเข้าถึงผ่าน `service_role` ฝั่ง server เท่านั้น (ดู 7.2) |
 | Forms / Validation | **React Hook Form + Zod** | schema เดียวใช้ validate ทั้ง client และ server |
 | Charts (RIASEC) | **SVG radar เขียนเอง** (หลัก); Recharts เป็นทางเลือก | เบา ไม่ลาก client lib ใหญ่ เข้ากับ mobile-first; radar ต้องมีตัวเลข/ตารางกำกับ (a11y) |
 | Testing | **Vitest** (unit) + **Playwright** (e2e เฉพาะ flow สำคัญ) | เน้น scoring engine + flow ทำเทส→ดูผล |
@@ -89,7 +89,7 @@ RIASEC แบ่งบุคลิกภาพเชิงอาชีพเป�
 2. **Recommendation = ข้อมูลใน DB ไม่ใช่ if-else ในโค้ด** — การจับคู่ Holland code → สาย/อาชีพ/สาขา
    ทำผ่าน **ตาราง mapping ใน Supabase** (มี match weight + เหตุผล) ดึงด้วย Server Components
 3. **Content-as-data** — คำถาม, อาชีพ, มหาลัย, คณะ, สาขา, คำอธิบาย = **ข้อมูลใน DB/seed** ห้าม hardcode ยาวๆ ในคอมโพเนนต์ (แก้เนื้อหาต้องไม่ต้องแก้โค้ด)
-4. **อ่านข้อมูลด้วย Server Components, เขียนด้วย Server Actions** — บันทึกผลเทสผ่าน Server Action; ผูกกับ `auth.uid()` **เสมอ** — ตอนกดส่งคำตอบโดยยังไม่ล็อกอิน เรียก `signInAnonymously()` ใน Server Action (สร้าง uid ตอน submit เท่านั้น เพื่อไม่สร้าง anon ให้คนที่เริ่มแล้วไม่ทำจบ), ตอนล็อกอิน upgrade เป็นบัญชีถาวรด้วย `linkIdentity()`/`updateUser()` → **ผลเทสเดิมตามไปเอง (uid ไม่เปลี่ยน)** (ดู 7.2)
+4. **อ่านข้อมูลด้วย Server Components, เขียนด้วย Server Actions** — เนื้อหาสาธารณะอ่านด้วย `createPublicClient()` (anon key, ไม่ผูก cookie → หน้าเรนเดอร์ static ได้); ส่วน `test_sessions` อ่าน/เขียนด้วย `createAdminClient()` (`service_role`) **ฝั่ง server เท่านั้น** เพราะตารางนั้นล็อกจาก client 100% (ดู 7.2)
 5. **Security by default** — RLS เปิดทุกตาราง; `service_role` key ใช้ฝั่ง server เท่านั้น ห้ามหลุดไป client
 
 ### Data model (ระดับ high-level)
@@ -97,7 +97,7 @@ RIASEC แบ่งบุคลิกภาพเชิงอาชีพเป�
 | ตาราง | ฟิลด์หลัก | หมายเหตุ |
 |---|---|---|
 | `riasec_questions` | `text`, `dimension` (R/I/A/S/E/C), `order`, `active`, `source` | คลังคำถาม (จาก O*NET IP แปลไทย — ดู 7.7) |
-| `test_sessions` | `user_id` (= `auth.uid()`, NOT NULL), `answers` jsonb, `scores` jsonb, `holland_code`, `grade_level`, `created_at` | ผลการทำเทส (anonymous ก็มี uid เสมอ — ดู 7.2) |
+| `test_sessions` | `answers` jsonb, `scores` jsonb, `holland_code`, `grade_level`, `created_at` | ผลการทำเทส — ไม่ผูกกับผู้ใช้ (ไม่มี `user_id`); เข้าถึงด้วย `service_role` เท่านั้น, ลบอัตโนมัติเมื่อครบ 365 วัน (ดู 7.2) |
 | `study_tracks` | `name`, `description`, `why_suitable`, `source` | สายการเรียน ม.ปลาย (อ้างหลักสูตรแกนกลาง/สพฐ.) |
 | `careers` | `name`, `holland_code`, `short_desc`, `detail`, `source` | คลังอาชีพ (จำนวน**มาก**, อ้าง O*NET/ไทย — ดู 7.7) |
 | `universities` | `name`, `province`, `type`, `is_featured` | มหาลัยไทย **ครบทั่วประเทศ**; `is_featured`=true สำหรับ 15 หลัก (ดู 7.7) |
@@ -118,7 +118,7 @@ RIASEC แบ่งบุคลิกภาพเชิงอาชีพเป�
 app/                    # routes (RSC เป็นหลัก)
   (test)/               # flow ทำแบบทดสอบ
   results/[sessionId]/  # หน้าแสดงผล + คำแนะนำ
-  history/              # ประวัติผล (ต้องล็อกอิน)
+  history/              # ประวัติผล (อ่านจาก localStorage ของเครื่อง)
 components/ui/          # shadcn primitives (generated)
 components/             # feature components (PascalCase)
 lib/riasec/             # scoring engine (pure) + matching helpers
@@ -158,12 +158,14 @@ types/                  # generated types + shared types
 ### 7.2 Supabase workflow
 - แก้ schema ผ่าน **migration เป็นไฟล์** ใน `supabase/migrations/` เสมอ (ไม่แก้มือบน dashboard แล้วลืมบันทึก)
 - ใช้ **Supabase MCP tools** ได้ (`list_tables`, `apply_migration`, `execute_sql`, `get_advisors`, `generate_typescript_types`); ก่อนแก้ schema เรียก `list_tables` ดูโครงสร้างจริงก่อน
-- **RLS เปิดทุกตารางเสมอ** — content สาธารณะอ่านได้; `test_sessions` ใช้ `auth.uid() = user_id` (เห็น/แก้เฉพาะเจ้าของ)
-- **Auth = optional login ผ่าน Anonymous Sign-in**:
-  - ตอนกดส่งคำตอบ (ยังไม่ล็อกอิน) เรียก `signInAnonymously()` **ใน Server Action ก่อน insert** → ได้ `auth.uid()` จริง (RLS ทำงานได้; สร้าง anon ตอน submit เท่านั้น — ลด bloat); ล็อกอินภายหลังใช้ `linkIdentity()` → uid เดิมคงอยู่ ผลเทสตามไปเอง
-  - anonymous ใช้ role `authenticated` เหมือน permanent → ถ้าต้องจำกัดบางการกระทำเฉพาะ permanent ใช้ **restrictive policy** เช็ค `is_anonymous` ใน `auth.jwt()` (ref: advisor lint 0012)
-  - เปิด **CAPTCHA / Cloudflare Turnstile** (ฟรี) กัน bad actor สร้าง anonymous user รัวจน DB บวม
-  - ตั้ง **cron ลบ anonymous users เก่า** (เช่น > 30 วัน) ด้วย `pg_cron` หรือ Vercel Cron — Supabase ไม่มี auto-cleanup
+- **RLS เปิดทุกตารางเสมอ** — content สาธารณะ `for select to anon, authenticated using (true)`; `test_sessions` เปิด RLS แต่ **ไม่มี policy ใด ๆ** = anon key แตะไม่ได้เลย (เข้าถึงได้เฉพาะ `service_role`)
+- **ไม่มีระบบล็อกอิน** (ถอดออกแล้ว — ห้ามเพิ่มกลับโดยไม่ถามก่อน):
+  - ไม่มี cookie-based client แล้ว → มี Supabase client แค่ 2 ตัว: `lib/supabase/public.ts` (อ่าน content) และ `lib/supabase/admin.ts` (`service_role`, `import "server-only"`, ใช้กับ `test_sessions` เท่านั้น)
+  - **ผลเทสไม่ผูกกับบุคคล** — ความเป็นส่วนตัวมาจาก uuid ของ session ที่เดาไม่ได้ (unlisted link) ไม่ใช่จาก `auth.uid()`
+  - ประวัติผลเก็บใน **localStorage** ของเครื่องผู้ใช้ (`lib/history.ts`) — ห้ามย้ายไปเก็บฝั่ง server เพราะจะกลายเป็นข้อมูลผูกตัวตนอีก
+  - เปิด **CAPTCHA / Cloudflare Turnstile** (ฟรี) กัน bot ยิง submit รัวจน DB บวม — token ตรวจเองใน Server Action ผ่าน `lib/turnstile-server.ts` (ไม่มี Supabase Auth คอยตรวจให้แล้ว)
+  - ตั้ง **cron ลบผลเทสเก่า** (365 วัน) ด้วย `pg_cron` — ไม่มีการลบบัญชีมาช่วยล้างข้อมูลให้แล้ว
+  - ⚠️ `SUPABASE_SERVICE_ROLE_KEY` เป็น **critical path**: ไม่มี = ทำแบบทดสอบไม่ได้ทั้งเว็บ (ต้องตั้งบน Vercel ทุก environment)
 - หลังแก้ schema ให้ **regenerate types** แล้วอัปเดต `types/`
 - ตรวจ `get_advisors` (security/performance) หลังเปลี่ยน schema สำคัญ
 
@@ -223,11 +225,12 @@ types/                  # generated types + shared types
 
 > ผู้ใช้เป็นนักเรียน ม.3–6 (ผู้เยาว์) — ระวังข้อมูลส่วนบุคคลเป็นพิเศษ ยึดหลัก **minimal** สำหรับ MVP
 
-- **Data minimization** — เก็บเท่าที่จำเป็นจริง (ผลเทส; email เฉพาะเมื่อผู้ใช้เลือกล็อกอิน) ไม่เก็บ PII เกินจำเป็น
-- **ไม่บังคับ email/ข้อมูลส่วนตัวเพื่อทำเทส** (สอดคล้อง optional login)
+- **Data minimization** — เก็บแค่ผลเทส (คำตอบ/คะแนน/ช่วงชั้น) **ไม่มี PII เลย** — ไม่มีบัญชี ไม่มี email ไม่มีชื่อ
+- **ไม่เก็บข้อมูลส่วนตัวใด ๆ เพื่อทำเทส** — ห้ามเพิ่มฟิลด์ที่ระบุตัวตนลง `test_sessions` โดยไม่ถามก่อน
 - มี **หน้า Privacy Policy** + แจ้งวัตถุประสงค์การเก็บข้อมูลด้วยภาษาที่วัยรุ่นเข้าใจง่าย
-- ผู้ใช้ **ขอลบข้อมูล/บัญชีได้** (right to erasure) — รองรับใน flow บัญชี
+- ผู้ใช้ **ขอลบข้อมูลได้** (right to erasure) — ลบประวัติเองได้ทันทีในหน้า `/history` (localStorage); ผลใน DB หมดอายุอัตโนมัติ 365 วัน
 - **ไม่แชร์/ขาย** ข้อมูลผลทดสอบให้บุคคลที่สาม
+- ⚠️ ผลเป็น **unlisted link** — ใครถือ uuid ก็เปิดได้ ต้องสื่อสารให้ผู้ใช้รู้ (อยู่ในหน้า privacy แล้ว)
 
 ---
 
@@ -246,21 +249,22 @@ types/                  # generated types + shared types
 ## 9. Testing Policy
 
 - **Vitest (บังคับ)**: scoring engine + matching logic ใน `lib/riasec/` — ครอบ edge case
-- **Playwright (เฉพาะ flow สำคัญ)**: ทำแบบทดสอบครบ → เห็นผล → เห็นคำแนะนำ; และ flow ล็อกอินเพื่อบันทึกประวัติ
+- **Playwright (เฉพาะ flow สำคัญ)**: ทำแบบทดสอบครบ → เห็นผล → เห็นคำแนะนำ → ผลโผล่ในหน้าประวัติ
 - UI ทั่วไป/คอมโพเนนต์เล็ก ไม่ต้องเขียน test เว้นแต่ร้องขอ (ตาม global CLAUDE.md ข้อ 8)
 
 ---
 
 ## 10. Build Roadmap (ลำดับการสร้าง)
 
-1. **Setup** — scaffold Next.js + TS + Tailwind + shadcn + ESLint/Prettier + pnpm; ตั้งค่า Supabase client (`@supabase/ssr`); `.env.example`; `.gitignore`
+1. **Setup** — scaffold Next.js + TS + Tailwind + shadcn + ESLint/Prettier + pnpm; ตั้งค่า Supabase client; `.env.example`; `.gitignore`
 2. **Data & schema + seed ตั้งต้น** — migration ทุกตาราง + RLS + seed **คำถาม** (O*NET IP แปลไทย — ดู 7.7) + seed **featured content**: `study_tracks`, `careers`, และคณะ/สาขาของ **15 มหาลัยหลัก** + ตาราง `*_map` (พอให้ recommendation ทำงานได้จริง); generate types
 3. **Scoring engine** — `lib/riasec/` (pure) + unit test
-4. **Test UI** — flow ทำแบบทดสอบ (mobile-first, progress, ทีละคำถาม); เรียก **Anonymous Sign-in** ตอนกดส่งคำตอบ (ใน Server Action)
+4. **Test UI** — flow ทำแบบทดสอบ (mobile-first, progress, ทีละคำถาม); บันทึกผลผ่าน Server Action
 5. **Results & recommendation** — SVG radar + สรุป Holland code + การ์ดสาย/อาชีพ/สาขา (ดึง mapping จาก DB) + เหตุผล "ทำไมถึงเหมาะ"
-6. **Auth & history** — upgrade anonymous → permanent (`linkIdentity` Google/email), บันทึก/ดูประวัติผล, ลบข้อมูลได้
+6. **History** — บันทึก/ดูประวัติผลบนเครื่อง (localStorage), ลบรายการเองได้
 7. **ขยายคลังข้อมูล** — เติมมหาลัย**ทั่วประเทศที่เหลือ** (ชื่อ+พื้นฐาน) + เพิ่มอาชีพให้เยอะ/ครบ + หน้า detail อาชีพ/สาขา (จากแหล่งจริง — ดู 7.7)
-8. **Polish & hardening** — animation, dark mode, a11y, SEO metadata, CAPTCHA/Turnstile + cron ลบ anonymous เก่า, performance, deploy production
+8. **Polish & hardening** — animation, dark mode, a11y, SEO metadata, CAPTCHA/Turnstile + cron ลบผลเทสเก่า, performance, deploy production
+9. **ถอดระบบล็อกอิน** — ลบ auth ทั้งหมด (บัญชี/magic link/anonymous sign-in); ผลเทสเป็น unlisted link + ประวัติย้ายไป localStorage
 
 > เริ่มเฟสถัดไปเมื่อเฟสก่อนหน้าตรวจแล้วใช้งานได้จริง (ตาม global CLAUDE.md: ทำทีละส่วนที่ตรวจสอบได้)
 > **หลักลำดับข้อมูล**: ฟีเจอร์ใดจะ query ตารางไหน ตารางนั้นต้อง seed ให้พร้อม **ก่อน** เฟสที่ใช้ (กัน forward dependency แบบเฟส 5 ต้องใช้ข้อมูลมหาลัย)

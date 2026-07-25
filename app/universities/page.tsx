@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { SiteHeader } from "@/components/SiteHeader";
 import { UniversityDirectory } from "@/components/universities/UniversityDirectory";
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { strings } from "@/lib/strings";
 
 export const metadata: Metadata = {
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 // directory มหาวิทยาลัย (RSC อ่าน content ผ่าน RLS public read) — filter/ค้นทำใน client island
 export default async function UniversitiesPage() {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data } = await supabase
     .from("universities")
     .select("name, slug, province, type, is_featured, website")

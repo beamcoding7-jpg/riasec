@@ -1,12 +1,12 @@
 import type { MetadataRoute } from "next";
 
-import { createAnonClient } from "@/lib/supabase/anon";
+import { createPublicClient } from "@/lib/supabase/public";
 import { siteUrl } from "@/lib/site";
 
 // sitemap.xml — หน้า static + slug อาชีพ/สาขาทั้งหมด (ให้ crawler เจอหน้า detail)
-// ใช้ anon client อ่าน slug สาธารณะ (ไม่ผูก cookie)
+// ใช้ public client อ่าน slug สาธารณะ (ไม่ผูก cookie)
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const supabase = createAnonClient();
+  const supabase = createPublicClient();
   const [{ data: careers }, { data: majors }] = await Promise.all([
     supabase.from("careers").select("slug"),
     supabase.from("majors").select("slug"),

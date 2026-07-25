@@ -2,13 +2,13 @@ import type { MetadataRoute } from "next";
 
 import { siteUrl } from "@/lib/site";
 
-// robots.txt — อนุญาต crawl เนื้อหาสาธารณะ, กันหน้าข้อมูลผู้ใช้ (บัญชี/ประวัติ/ผลรายบุคคล)
+// robots.txt — อนุญาต crawl เนื้อหาสาธารณะ, กันหน้าข้อมูลผู้ใช้ (ประวัติ/ผลรายบุคคล)
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/account", "/history", "/results/"],
+      disallow: ["/history", "/results/"],
     },
     sitemap: `${siteUrl}/sitemap.xml`,
   };
