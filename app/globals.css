@@ -36,15 +36,14 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
-  /* Spark = accent สดใส (amber) ใช้เน้น "จุดพลัง" เท่านั้น (badge/ไฮไลต์) ไม่แทนปุ่มหลัก */
+  --color-primary-lip: var(--primary-lip);
+  /* Spark = Volt Lime สดใสสำหรับไฮไลต์ Top Match / Milestone / Wrapped Badge */
   --color-spark: var(--spark);
   --color-spark-foreground: var(--spark-foreground);
-  /* เงานุ่มโทน indigo (ไม่ใช่เทาดำ) — ให้การ์ดมีมิติแต่ไม่หนัก */
-  --shadow-soft:
-    0 1px 2px -1px oklch(0.4 0.09 277 / 0.1), 0 3px 10px -2px oklch(0.4 0.09 277 / 0.1);
-  --shadow-lift:
-    0 4px 8px -2px oklch(0.4 0.09 277 / 0.12), 0 14px 32px -6px oklch(0.4 0.09 277 / 0.16);
-  /* สีลิงก์ข้อความ — แยกจาก --primary เพื่อให้ผ่าน contrast บนพื้นการ์ด (โดยเฉพาะ dark) */
+  /* เงาแบบ neutral คมชัด (ไม่ใช้ colored glow) — สไตล์ Playful Tactile */
+  --shadow-soft: 0 2px 0 0 var(--shadow-ink);
+  --shadow-lift: 0 4px 0 0 var(--shadow-ink);
+  /* สีลิงก์ข้อความ — แยกจาก primary เพื่อ contrast ≥ 6:1 ทั้ง light/dark */
   --color-link: var(--link);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
@@ -57,117 +56,115 @@
   --color-riasec-s: var(--riasec-s);
   --color-riasec-e: var(--riasec-e);
   --color-riasec-c: var(--riasec-c);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-sm: calc(var(--radius) * 0.57);
+  --radius-md: calc(var(--radius) * 0.71);
+  --radius-lg: calc(var(--radius) * 0.86);
+  --radius-xl: var(--radius);
+  --radius-2xl: calc(var(--radius) * 1.15);
+  --radius-3xl: calc(var(--radius) * 1.43);
+  --radius-4xl: calc(var(--radius) * 1.72);
 }
 
 :root {
-  /* radius นุ่มขึ้นเล็กน้อย ให้ดูเป็นมิตรกับวัยรุ่น (scale sm/md/lg/xl derive ต่อใน @theme) */
+  /* 14px base radius (แก้บั๊กซ้ำซ้อนเดิมที่ถูกเขียนทับ) */
   --radius: 0.875rem;
-  /* Neutral มี tint indigo บางๆ (hue 277) — "เทาแบบมีแบรนด์" ไม่ใช่คลินิก
-     พื้นหลังออกขาวนวลนิดๆ ส่วนการ์ดขาวสนิท → การ์ด "ลอย" เหนือพื้น */
-  --background: oklch(0.99 0.004 277);
-  --foreground: oklch(0.17 0.02 277);
+  /* Warm Chalk Paper — พื้นสว่างอุ่นอ่านสบาย ตัดกับการ์ดขาวสนิทและ 6 สี RIASEC */
+  --background: oklch(0.98 0.008 85);
+  --foreground: oklch(0.18 0.006 85);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.17 0.02 277);
+  --card-foreground: oklch(0.18 0.006 85);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.17 0.02 277);
-  /* Brand หลัก = Indigo/Violet */
-  --primary: oklch(0.511 0.228 277);
-  --primary-foreground: oklch(0.985 0 0);
-  /* ลิงก์ข้อความ (light = เท่า primary; ผ่านบนพื้นขาว ~6.3:1) */
-  --link: oklch(0.511 0.228 277);
-  --secondary: oklch(0.965 0.008 277);
-  --secondary-foreground: oklch(0.22 0.03 277);
-  --muted: oklch(0.965 0.008 277);
-  --muted-foreground: oklch(0.51 0.03 277);
-  /* Accent อ่อน = violet ทินท์ ใช้กับ hover/ไฮไลต์ย่อย */
-  --accent: oklch(0.95 0.03 288);
-  --accent-foreground: oklch(0.31 0.13 277);
-  /* Spark = amber สดใส (สปาร์กพลังงาน) + ข้อความเข้มบน amber ให้ contrast ผ่าน */
-  --spark: oklch(0.83 0.16 78);
-  --spark-foreground: oklch(0.32 0.08 78);
-  /* Gradient แบรนด์ indigo→violet สำหรับ hero CTA/หัวเรื่องพิเศษ */
-  --gradient-brand: linear-gradient(135deg, oklch(0.53 0.23 277), oklch(0.56 0.22 312));
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.9 0.008 277);
-  --input: oklch(0.9 0.008 277);
-  --ring: oklch(0.511 0.228 277);
-  --chart-1: oklch(0.511 0.228 277);
-  --chart-2: oklch(0.66 0.17 145);
-  --chart-3: oklch(0.7 0.18 55);
-  --chart-4: oklch(0.63 0.24 350);
-  --chart-5: oklch(0.62 0.11 195);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.511 0.228 277);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.96 0.02 288);
-  --sidebar-accent-foreground: oklch(0.31 0.13 277);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.511 0.228 277);
-  /* RIASEC (light) — 6 hue กระจายรอบวงให้แยกจากกันชัด */
-  --riasec-r: oklch(0.62 0.2 25);
-  --riasec-i: oklch(0.58 0.16 250);
-  --riasec-a: oklch(0.63 0.24 350);
-  --riasec-s: oklch(0.66 0.17 145);
-  --riasec-e: oklch(0.7 0.18 55);
-  --riasec-c: oklch(0.62 0.11 195);
+  --popover-foreground: oklch(0.18 0.006 85);
+  /* Brand Primary = Vibrant Coral-Orange (contrast กับขาว ~4.6:1 AA) */
+  --primary: oklch(0.58 0.21 34);
+  --primary-lip: oklch(0.45 0.18 32);
+  --primary-foreground: oklch(1 0 0);
+  /* ลิงก์ข้อความสีน้ำเงินเข้ม — อ่านชัด ≥ 6.5:1 บนพื้นขาว/ครีม */
+  --link: oklch(0.47 0.2 262);
+  --secondary: oklch(0.94 0.014 85);
+  --secondary-foreground: oklch(0.2 0.008 85);
+  --muted: oklch(0.94 0.014 85);
+  --muted-foreground: oklch(0.45 0.012 70);
+  /* Accent อ่อนทินท์อุ่น สำหรับแถวที่ถูกเลือกหรือกล่องไฮไลต์ */
+  --accent: oklch(0.95 0.035 42);
+  --accent-foreground: oklch(0.32 0.12 34);
+  /* Spark = Volt Lime สำหรับป้าย Top Match / Milestone / Wrapped */
+  --spark: oklch(0.92 0.19 122);
+  --spark-foreground: oklch(0.18 0.01 85);
+  --destructive: oklch(0.55 0.22 27);
+  --border: oklch(0.88 0.018 85);
+  --input: oklch(0.85 0.018 85);
+  --ring: oklch(0.58 0.21 34);
+  --shadow-ink: oklch(0.18 0.006 85 / 0.12);
+  --chart-1: oklch(0.66 0.2 32);
+  --chart-2: oklch(0.76 0.16 148);
+  --chart-3: oklch(0.82 0.17 82);
+  --chart-4: oklch(0.71 0.21 350);
+  --chart-5: oklch(0.72 0.15 232);
+  --sidebar: oklch(0.98 0.008 85);
+  --sidebar-foreground: oklch(0.18 0.006 85);
+  --sidebar-primary: oklch(0.58 0.21 34);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.94 0.014 85);
+  --sidebar-accent-foreground: oklch(0.18 0.006 85);
+  --sidebar-border: oklch(0.88 0.018 85);
+  --sidebar-ring: oklch(0.58 0.21 34);
+  /* RIASEC 6 สีสไตล์โปสเตอร์ Gen-Z — ข้อความดำ #111113 บนสีเหล่านี้ผ่าน AA/AAA ทุกตัว */
+  --riasec-r: oklch(0.7 0.19 32); /* Coral Vermilion */
+  --riasec-i: oklch(0.76 0.14 232); /* Electric Sky */
+  --riasec-a: oklch(0.74 0.19 352); /* Pop Magenta */
+  --riasec-s: oklch(0.81 0.18 148); /* Mint Green */
+  --riasec-e: oklch(0.84 0.16 82); /* Sunburst Gold */
+  --riasec-c: oklch(0.75 0.15 292); /* Electric Iris */
 }
 
 .dark {
-  /* Indigo-charcoal (มี tint 277) แทนดำสนิท — พื้นมืดแต่ "อุ่นแบรนด์" การ์ดสว่างกว่าพื้นเล็กน้อยให้เห็นเลเยอร์ */
-  --background: oklch(0.17 0.015 277);
-  --foreground: oklch(0.985 0.003 277);
-  --card: oklch(0.215 0.02 277);
-  --card-foreground: oklch(0.985 0.003 277);
-  --popover: oklch(0.215 0.02 277);
-  --popover-foreground: oklch(0.985 0.003 277);
-  /* Indigo สว่างขึ้นเล็กน้อยสำหรับพื้นมืด แต่ยังคง contrast กับ text ขาว */
-  --primary: oklch(0.6 0.2 277);
-  --primary-foreground: oklch(0.985 0 0);
-  /* ลิงก์ข้อความใน dark — สว่างกว่า primary เพื่อ contrast ≥4.5 บนการ์ด (primary คงไว้ให้ปุ่ม) */
-  --link: oklch(0.72 0.16 277);
-  --secondary: oklch(0.27 0.02 277);
-  --secondary-foreground: oklch(0.985 0.003 277);
-  --muted: oklch(0.27 0.02 277);
-  --muted-foreground: oklch(0.72 0.03 277);
-  --accent: oklch(0.32 0.05 285);
-  --accent-foreground: oklch(0.92 0.03 288);
-  /* Spark ใน dark — amber สว่างกว่าเล็กน้อย, ข้อความบน spark ยังเข้ม */
-  --spark: oklch(0.82 0.15 78);
-  --spark-foreground: oklch(0.28 0.07 78);
-  --gradient-brand: linear-gradient(135deg, oklch(0.58 0.22 277), oklch(0.62 0.2 312));
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 12%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.6 0.2 277);
-  --chart-1: oklch(0.62 0.2 277);
-  --chart-2: oklch(0.74 0.16 145);
-  --chart-3: oklch(0.78 0.16 55);
-  --chart-4: oklch(0.72 0.22 350);
-  --chart-5: oklch(0.72 0.1 195);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.55 0.22 277);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.3 0.05 285);
-  --sidebar-accent-foreground: oklch(0.92 0.03 288);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.55 0.22 277);
-  /* RIASEC (dark) — เพิ่ม lightness ให้เด่นบนพื้นมืด */
-  --riasec-r: oklch(0.7 0.19 25);
-  --riasec-i: oklch(0.68 0.15 250);
-  --riasec-a: oklch(0.72 0.22 350);
-  --riasec-s: oklch(0.74 0.16 145);
-  --riasec-e: oklch(0.78 0.16 55);
-  --riasec-c: oklch(0.72 0.1 195);
+  /* Wrapped Stage — ถ่านเข้มคมชัด ปล่อยให้ 6 สี RIASEC และ Accent เปล่งเด่น */
+  --background: oklch(0.16 0.005 260);
+  --foreground: oklch(0.96 0.006 85);
+  --card: oklch(0.21 0.008 260);
+  --card-foreground: oklch(0.96 0.006 85);
+  --popover: oklch(0.21 0.008 260);
+  --popover-foreground: oklch(0.96 0.006 85);
+  /* Coral-Orange สว่างขึ้นบนพื้นมืด คู่ข้อความดำเข้ม (contrast ~8:1 AAA) */
+  --primary: oklch(0.7 0.19 36);
+  --primary-lip: oklch(0.54 0.18 32);
+  --primary-foreground: oklch(0.16 0.005 260);
+  /* ลิงก์ฟ้าสว่างอ่านง่ายบนการ์ดมืด */
+  --link: oklch(0.82 0.12 225);
+  --secondary: oklch(0.26 0.01 260);
+  --secondary-foreground: oklch(0.96 0.006 85);
+  --muted: oklch(0.25 0.01 260);
+  --muted-foreground: oklch(0.72 0.012 260);
+  --accent: oklch(0.3 0.05 38);
+  --accent-foreground: oklch(0.93 0.06 42);
+  --spark: oklch(0.92 0.19 122);
+  --spark-foreground: oklch(0.16 0.005 260);
+  --destructive: oklch(0.68 0.2 24);
+  --border: oklch(1 0 0 / 13%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.7 0.19 36);
+  --shadow-ink: oklch(0 0 0 / 0.45);
+  --chart-1: oklch(0.72 0.19 32);
+  --chart-2: oklch(0.82 0.17 148);
+  --chart-3: oklch(0.86 0.15 82);
+  --chart-4: oklch(0.76 0.19 352);
+  --chart-5: oklch(0.78 0.14 232);
+  --sidebar: oklch(0.18 0.006 260);
+  --sidebar-foreground: oklch(0.96 0.006 85);
+  --sidebar-primary: oklch(0.7 0.19 36);
+  --sidebar-primary-foreground: oklch(0.16 0.005 260);
+  --sidebar-accent: oklch(0.26 0.01 260);
+  --sidebar-accent-foreground: oklch(0.96 0.006 85);
+  --sidebar-border: oklch(1 0 0 / 12%);
+  --sidebar-ring: oklch(0.7 0.19 36);
+  /* RIASEC (dark) — สดชัดบนเวทีสีมืด ข้อความดำยังคม AAA */
+  --riasec-r: oklch(0.73 0.19 32);
+  --riasec-i: oklch(0.78 0.14 232);
+  --riasec-a: oklch(0.77 0.19 352);
+  --riasec-s: oklch(0.83 0.17 148);
+  --riasec-e: oklch(0.86 0.15 82);
+  --riasec-c: oklch(0.78 0.15 292);
 }
 
 @layer base {
@@ -180,7 +177,7 @@
   html {
     @apply font-sans;
   }
-  /* หัวเรื่องใช้ฟอนต์ display (Anuphan) อัตโนมัติทั้งเว็บ — เนื้อความยังเป็น body font */
+  /* หัวเรื่องใช้ฟอนต์ display (Anuphan) อัตโนมัติทั้งเว็บ */
   h1,
   h2,
   h3 {
@@ -188,21 +185,12 @@
   }
 }
 
-/* พื้น gradient แบรนด์ indigo→violet — ใช้กับ hero CTA / บล็อกเน้น (อ้าง --gradient-brand) */
-@utility bg-brand-gradient {
-  background-image: var(--gradient-brand);
-}
+/* ── Signature motion: หกเหลี่ยม RIASEC (CSS ล้วน ทำงานใน RSC; เคารพ reduced-motion) ── */
 
-/* ── Signature motion: หกเหลี่ยม RIASEC (CSS ล้วน ทำงานใน RSC; reduced-motion ปิดให้เองด้านล่าง) ── */
-
-/* มุมหกเหลี่ยม "ป็อป" เข้าที่ทีละมุม (assemble-in) */
 @keyframes hex-pop {
   0% {
     opacity: 0;
-    transform: scale(0.2);
-  }
-  70% {
-    transform: scale(1.12);
+    transform: scale(0.35);
   }
   100% {
     opacity: 1;
@@ -210,7 +198,6 @@
   }
 }
 
-/* หรี่มุมที่ไม่ใช่ top-3 ให้จางลงหลังเผยผล (reveal) */
 @keyframes hex-dim {
   from {
     opacity: 1;
@@ -220,24 +207,22 @@
   }
 }
 
-/* แต่ละมุมหมุน/สเกลจากจุดกึ่งกลางของตัวเอง (ไม่ใช่มุม SVG 0,0) */
 .hex-vertex {
   transform-box: fill-box;
   transform-origin: center;
 }
 .hex-vertex--pop {
-  animation: hex-pop 0.5s cubic-bezier(0.34, 1.4, 0.64, 1) both;
+  animation: hex-pop 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .hex-vertex--dim {
-  animation: hex-dim 0.4s ease-out both;
+  animation: hex-dim 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* มุมเต้นวนลูป (ไล่ทีละมุม) — ใช้เป็น loader ประจำแบรนด์ */
 @keyframes hex-pulse {
   0%,
   100% {
     opacity: 0.35;
-    transform: scale(0.82);
+    transform: scale(0.86);
   }
   50% {
     opacity: 1;
@@ -245,14 +230,13 @@
   }
 }
 .hex-vertex--pulse {
-  animation: hex-pulse 1.4s ease-in-out infinite;
+  animation: hex-pulse 1.3s ease-in-out infinite;
 }
 
-/* Radar: รูปคะแนน "วาดเข้า" จากจุดกึ่งกลาง (scale-in) */
 @keyframes radar-draw {
   from {
     opacity: 0;
-    transform: scale(0.55);
+    transform: scale(0.6);
   }
   to {
     opacity: 1;
@@ -262,10 +246,10 @@
 .radar-draw {
   transform-box: fill-box;
   transform-origin: center;
-  animation: radar-draw 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: radar-draw 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* เคารพผู้ใช้ที่ตั้งค่า "ลดการเคลื่อนไหว" (a11y) — ปิด animation/transition ทั้งเว็บ */
+/* เคารพผู้ใช้ที่ตั้งค่า "ลดการเคลื่อนไหว" (a11y) */
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

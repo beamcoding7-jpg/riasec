@@ -7,57 +7,85 @@ import type { RiasecDimension } from "@/types";
 
 import { dimColors } from "./dim-colors";
 
-// เนื้อหา 1 ส่วนในการ์ด (เช่น "เรียนอะไรบ้าง", "ต่อยอดอาชีพ")
 export type RecommendationBody = { label: string; text: string };
 
-// view-model 1 การ์ดคำแนะนำ (สาย/อาชีพ/สาขา)
 export type Recommendation = {
   id: string;
   title: string;
-  badgeDim: RiasecDimension | null; // มิติที่แมตช์ที่สุด (null = ไม่มีมิติตรงใน top-3)
+  badgeDim: RiasecDimension | null;
   subtitle: string | null;
-  why: string | null; // เหตุผล "ทำไมถึงเหมาะกับคุณ" (จาก *_map.reason)
+  why: string | null;
   body: RecommendationBody[];
-  href?: string; // ลิงก์ไปหน้า detail (อาชีพ/สาขา) — สายเรียนไม่มี detail route (Phase 7)
+  href?: string;
 };
 
-// การ์ดขยายได้ด้วย native <details> — zero client JS (RSC-first §6)
-export function RecommendationCard({ rec }: { rec: Recommendation }) {
+type Props = {
+  rec: Recommendation;
+  featured?: boolean;
+  defaultOpen?: boolean;
+  fromSessionId?: string;
+};
+
+// การ์ดขยายได้ด้วย native <details> — โชว์เหตุผล "ทำไมถึงเหมาะ" preview ทันที และเปิด Top-2 อัตโนมัติ
+export function RecommendationCard({
+  rec,
+  featured = false,
+  defaultOpen = false,
+  fromSessionId,
+}: Props) {
   const color = rec.badgeDim ? dimColors[rec.badgeDim] : null;
   const letter = rec.badgeDim ? strings.riasec.dimensions[rec.badgeDim].letter : null;
+  const detailHref =
+    rec.href && fromSessionId ? `${rec.href}?from=${encodeURIComponent(fromSessionId)}` : rec.href;
 
   return (
     <details
+      open={defaultOpen || undefined}
       className={cn(
-        "bg-card group shadow-soft hover:shadow-lift overflow-hidden rounded-xl border border-l-4 transition-shadow",
+        "bg-card border-border group overflow-hidden rounded-2xl border-2 border-l-6 transition-[border-color] duration-150",
         color ? color.border : "border-l-border",
       )}
     >
-      <summary className="flex cursor-pointer list-none items-center gap-3 p-4 [&::-webkit-details-marker]:hidden">
+      <summary className="hover:bg-muted/40 flex cursor-pointer list-none items-start gap-3 p-4 transition-colors [&::-webkit-details-marker]:hidden">
         {letter && color && (
           <span
             className={cn(
-              "flex size-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-black",
+              "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl font-mono text-sm font-bold text-[#111113]",
               color.bg,
             )}
           >
             {letter}
           </span>
         )}
-        <div className="min-w-0 flex-1">
-          <p className="leading-tight font-semibold">{rec.title}</p>
-          {rec.subtitle && <p className="text-muted-foreground truncate text-sm">{rec.subtitle}</p>}
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-heading text-base leading-snug font-bold">{rec.title}</p>
+            {featured && (
+              <span className="bg-spark text-spark-foreground rounded-md px-2 py-0.5 text-[11px] font-bold">
+                {strings.results.topMatchBadge}
+              </span>
+            )}
+          </div>
+          {rec.subtitle && <p className="text-muted-foreground text-sm">{rec.subtitle}</p>}
+          {/* Preview เหตุผลให้เห็นทันทีตอนพับการ์ด (ซ่อนเมื่อกางออกเพื่อไม่ซ้ำกับกล่องเต็มด้านล่าง) */}
+          {rec.why && (
+            <p className="text-foreground/80 line-clamp-2 pt-0.5 text-xs leading-relaxed group-open:hidden">
+              <span className="text-primary font-semibold">{strings.results.whyLabel}:</span>{" "}
+              {rec.why}
+            </p>
+          )}
         </div>
-        <ChevronDown className="text-muted-foreground size-5 shrink-0 transition-transform group-open:rotate-180" />
+        <ChevronDown
+          className="text-muted-foreground mt-1 size-5 shrink-0 transition-transform duration-200 group-open:rotate-180"
+          aria-hidden
+        />
       </summary>
 
-      <div className="space-y-3 px-4 pb-4">
+      <div className="border-border/60 space-y-3 border-t px-4 pt-3.5 pb-4">
         {rec.why && (
-          <div className="bg-accent/50 rounded-lg p-3">
-            <p className="text-accent-foreground text-xs font-semibold">
-              {strings.results.whyLabel}
-            </p>
-            <p className="mt-1 text-sm">{rec.why}</p>
+          <div className="bg-accent/70 border-primary/20 rounded-xl border p-3.5">
+            <p className="text-accent-foreground text-xs font-bold">{strings.results.whyLabel}</p>
+            <p className="mt-1 text-sm leading-relaxed">{rec.why}</p>
           </div>
         )}
         {rec.body.map((section) => (
@@ -66,13 +94,13 @@ export function RecommendationCard({ rec }: { rec: Recommendation }) {
             <p className="mt-1 text-sm leading-relaxed">{section.text}</p>
           </div>
         ))}
-        {rec.href && (
+        {detailHref && (
           <Link
-            href={rec.href}
-            className="text-link inline-flex min-h-11 items-center gap-1 text-sm font-medium hover:underline"
+            href={detailHref}
+            className="text-link inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold hover:underline"
           >
             {strings.results.detailLink}
-            <ArrowRight className="size-4" />
+            <ArrowRight className="size-4" aria-hidden />
           </Link>
         )}
       </div>

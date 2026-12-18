@@ -1,6 +1,7 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { Check, Copy } from "lucide-react";
 import Link from "next/link";
 
 import { HexagonMark } from "@/components/HexagonMark";
@@ -24,8 +25,36 @@ function isDimension(c: string): c is RiasecDimension {
   return (RIASEC_DIMENSIONS as readonly string[]).includes(c);
 }
 
-// 1 แถวประวัติ — mini-hexagon (desktop) + badge Holland + ช่วงชั้น + วันที่ + ปุ่มลบ
-// ส่วนข้อมูลเป็นลิงก์เดียวไปหน้าผล (tap target ใหญ่); ปุ่มลบแยกออกนอกลิงก์ (กัน nested interactive)
+function CopyResultLinkButton({ id }: { id: string }) {
+  const [copied, setCopied] = useState(false);
+
+  async function handleCopy() {
+    try {
+      const url = `${window.location.origin}/results/${id}`;
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // ignore clipboard denial
+    }
+  }
+
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label={copied ? strings.common.copied : strings.common.copyLink}
+      onClick={handleCopy}
+    >
+      {copied ? (
+        <Check className="text-riasec-s size-4" aria-hidden />
+      ) : (
+        <Copy className="size-4" aria-hidden />
+      )}
+    </Button>
+  );
+}
+
 function HistoryRow({
   entry,
   index,
@@ -36,6 +65,10 @@ function HistoryRow({
   onRemove: () => void;
 }) {
   const letters = entry.hollandCode.split("").filter(isDimension);
+  const archetype = letters
+    .slice(0, 2)
+    .map((d) => strings.riasec.dimensions[d].name)
+    .join(" · ");
   const date = new Intl.DateTimeFormat("th-TH", {
     dateStyle: "medium",
     timeStyle: "short",
@@ -43,10 +76,10 @@ function HistoryRow({
 
   return (
     <li
-      className="animate-in fade-in slide-in-from-bottom-1 duration-300"
-      style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
+      className="animate-in fade-in slide-in-from-bottom-1 duration-200"
+      style={{ animationDelay: `${Math.min(index, 6) * 40}ms` }}
     >
-      <Card className="has-[a:hover]:shadow-lift transition-[box-shadow,transform] duration-200 has-[a:hover]:-translate-y-0.5">
+      <Card interactive className="py-3.5">
         <CardContent className="flex items-center gap-3">
           <Link
             href={`/results/${entry.id}`}
@@ -60,7 +93,7 @@ function HistoryRow({
                 <span
                   key={`${d}-${i}`}
                   className={cn(
-                    "flex size-8 items-center justify-center rounded-lg text-sm font-bold text-black",
+                    "flex size-8 items-center justify-center rounded-lg font-mono text-sm font-bold text-[#111113]",
                     dimColors[d].bg,
                   )}
                 >
@@ -69,22 +102,25 @@ function HistoryRow({
               ))}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="group-hover:text-primary text-sm font-medium">
-                {strings.results.gradeBadge[entry.grade]}
+              <p className="font-heading group-hover:text-primary truncate text-sm font-bold transition-colors">
+                {archetype || entry.hollandCode}
               </p>
-              <p className="text-muted-foreground text-xs">{date}</p>
+              <p className="text-muted-foreground truncate text-xs">
+                {strings.results.gradeBadge[entry.grade]} · {date}
+              </p>
             </div>
           </Link>
-          <RemoveHistoryButton onRemove={onRemove} />
+          <div className="flex shrink-0 items-center gap-0.5">
+            <CopyResultLinkButton id={entry.id} />
+            <RemoveHistoryButton onRemove={onRemove} />
+          </div>
         </CardContent>
       </Card>
     </li>
   );
 }
 
-// ประวัติอ่านจาก localStorage ของเครื่องนี้ (ไม่มีบัญชีผู้ใช้แล้ว)
-// useSyncExternalStore คือ API ที่ออกแบบมาสำหรับ external store แบบนี้โดยตรง —
-// ได้ทั้งความปลอดภัยตอน hydrate (server snapshot = null) และ sync ข้ามแท็บฟรี
+// ประวัติผลอ่านจาก localStorage — ใช้ Skeleton แทนข้อความกำลังโหลดเพื่อลด CLS
 export function HistoryList() {
   const entries = useSyncExternalStore(
     subscribeHistory,
@@ -94,21 +130,34 @@ export function HistoryList() {
 
   if (entries === null) {
     return (
-      <p className="text-muted-foreground py-12 text-center text-sm" role="status">
-        {strings.common.loading}
-      </p>
+      <div className="space-y-3" role="status" aria-label={strings.common.loading}>
+        {[0, 1].map((n) => (
+          <div
+            key={n}
+            className="bg-card border-border flex items-center gap-3 rounded-2xl border-2 p-4"
+          >
+            <div className="bg-muted h-8 w-24 animate-pulse rounded-lg" />
+            <div className="flex-1 space-y-2">
+              <div className="bg-muted h-4 w-40 animate-pulse rounded" />
+              <div className="bg-muted h-3 w-28 animate-pulse rounded" />
+            </div>
+          </div>
+        ))}
+      </div>
     );
   }
 
   if (entries.length === 0) {
     return (
-      <div className="space-y-5 py-12 text-center">
-        <HexagonMark className="mx-auto w-20 opacity-60" />
+      <div className="bg-card border-border space-y-5 rounded-3xl border-2 p-10 text-center">
+        <HexagonMark className="mx-auto w-20 opacity-70" />
         <div className="space-y-1.5">
-          <h2 className="text-lg font-semibold">{strings.history.emptyTitle}</h2>
-          <p className="text-muted-foreground text-sm">{strings.history.emptyDesc}</p>
+          <h2 className="text-lg font-bold">{strings.history.emptyTitle}</h2>
+          <p className="text-muted-foreground mx-auto max-w-sm text-sm">
+            {strings.history.emptyDesc}
+          </p>
         </div>
-        <Button asChild variant="brand" className="h-11">
+        <Button asChild variant="brand">
           <Link href="/test">{strings.history.emptyCta}</Link>
         </Button>
       </div>
@@ -117,7 +166,7 @@ export function HistoryList() {
 
   return (
     <div className="space-y-4">
-      <p className="text-muted-foreground bg-muted/50 rounded-lg p-3 text-sm">
+      <p className="text-muted-foreground bg-muted/60 border-border rounded-2xl border p-3.5 text-sm leading-relaxed">
         {strings.history.localOnlyNote}
       </p>
       <ul className="space-y-3">

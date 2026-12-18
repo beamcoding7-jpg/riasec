@@ -9,10 +9,11 @@ import { strings } from "@/lib/strings";
 
 export const metadata: Metadata = {
   title: "ทำแบบทดสอบ",
-  description: "ตอบคำถามความสนใจ 60 ข้อ เพื่อค้นหา Holland code และแนวทางอนาคตที่เหมาะกับคุณ",
+  description:
+    "ตอบคำถามความสนใจ 60 ข้อ ใช้เวลา 5 นาที เพื่อค้นหา Holland Code และแนวทางอนาคตที่เหมาะกับคุณ",
 };
 
-// ดึงคำถาม active เรียงตาม display_order ฝั่ง server (RSC) แล้วส่งให้ client wizard
+// Focus Mode สำหรับหน้าทำแบบทดสอบ — Header กระชับ + padding พอดี viewport ไม่ล้นขอบล่าง
 export default async function TestPage() {
   const supabase = createPublicClient();
   const { data, error } = await supabase
@@ -25,18 +26,23 @@ export default async function TestPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="mx-auto flex w-full max-w-xl items-center justify-between px-4 py-4">
-        <Link href="/" className="flex h-11 items-center gap-2 text-lg font-bold tracking-tight">
-          <HexagonMark className="size-6 shrink-0" />
-          {strings.common.appName}
-        </Link>
-        <ModeToggle />
+      <header className="border-border/70 border-b">
+        <div className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-2.5 sm:px-6">
+          <Link
+            href="/"
+            className="font-heading flex h-11 items-center gap-2 text-lg font-bold tracking-tight"
+          >
+            <HexagonMark className="size-6 shrink-0" />
+            {strings.common.appName}
+          </Link>
+          <ModeToggle />
+        </div>
       </header>
 
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center px-4 py-6"
+        className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center px-4 py-3 sm:py-5"
       >
         {error ? (
           <p className="text-muted-foreground text-center">{strings.test.loadError}</p>

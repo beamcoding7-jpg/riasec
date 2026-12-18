@@ -1,18 +1,24 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 
 import { HexagonMark } from "@/components/HexagonMark";
 import { dimColors } from "@/components/results/dim-colors";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { RIASEC_DIMENSIONS } from "@/lib/riasec";
-import { createPublicClient } from "@/lib/supabase/public";
 import { strings } from "@/lib/strings";
+import { createPublicClient } from "@/lib/supabase/public";
+import { sessionIdSchema } from "@/lib/test/schema";
 import { cn } from "@/lib/utils";
 import type { RiasecDimension } from "@/types";
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ from?: string }>;
+};
 
 function isDimension(c: string): c is RiasecDimension {
   return (RIASEC_DIMENSIONS as readonly string[]).includes(c);
@@ -37,10 +43,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function CareerDetailPage({ params }: Props) {
-  const { slug } = await params;
-  const supabase = createPublicClient();
+export default async function CareerDetailPage({ params, searchParams }: Props) {
+  const [{ slug }, { from }] = await Promise.all([params, searchParams]);
+  const parsedFrom = from ? sessionIdSchema.safeParse(from) : null;
+  const backHref = parsedFrom?.success ? `/results/${parsedFrom.data}` : "/history";
+  const backLabel = parsedFrom?.success
+    ? strings.careers.backToResults
+    : strings.careers.backToHistory;
 
+  const supabase = createPublicClient();
   const { data: career } = await supabase
     .from("careers")
     .select("name, holland_code, short_desc, detail, source")
@@ -56,7 +67,7 @@ export default async function CareerDetailPage({ params }: Props) {
             <h1 className="text-2xl font-bold">{strings.careers.notFound}</h1>
             <p className="text-muted-foreground">{strings.careers.notFoundDesc}</p>
           </div>
-          <Button asChild className="h-11">
+          <Button asChild>
             <Link href="/test">{strings.careers.ctaTest}</Link>
           </Button>
         </div>
@@ -66,80 +77,95 @@ export default async function CareerDetailPage({ params }: Props) {
 
   const codeDims = (career.holland_code ?? "").split("").filter(isDimension);
   const primaryDim = codeDims[0] ?? null;
-
-  // สาขาที่เกี่ยวข้อง = สาขาที่ map กับมิติหลักของอาชีพนี้ (dedupe ตามชื่อ)
   const relatedMajors = primaryDim ? await getRelatedMajors(supabase, primaryDim) : [];
 
   return (
     <DetailShell>
-      <div className="space-y-8">
+      <div className="animate-in fade-in slide-in-from-bottom-2 space-y-8 duration-300">
         <div className="space-y-3">
-          <Button asChild variant="ghost" size="sm" className="-ml-2 h-11">
-            <Link href="/history">← {strings.careers.backToResults}</Link>
+          <Button asChild variant="ghost" size="sm" className="-ml-3">
+            <Link href={backHref}>
+              <ArrowLeft className="size-4" aria-hidden />
+              {backLabel}
+            </Link>
           </Button>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{career.name}</h1>
-          {career.short_desc && <p className="text-muted-foreground">{career.short_desc}</p>}
+          {career.short_desc && (
+            <p className="text-muted-foreground text-base leading-relaxed">{career.short_desc}</p>
+          )}
         </div>
 
-        {/* Holland code ของอาชีพ — หกเหลี่ยมบอกตำแหน่งบนวง RIASEC + ป้ายมิติ */}
+        {/* Holland Code ของอาชีพ */}
         {codeDims.length > 0 && (
-          <div className="space-y-3">
-            <h2 className="text-sm font-medium">{strings.careers.hollandLabel}</h2>
-            <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center sm:gap-5">
-              <HexagonMark
-                showLetters
-                highlight={codeDims}
-                title={`${career.name} · ${codeDims.join("")}`}
-                className="w-28 shrink-0"
-              />
-              <div className="flex flex-wrap justify-center gap-2 sm:justify-start">
-                {codeDims.map((dim, i) => {
-                  const d = strings.riasec.dimensions[dim];
-                  return (
-                    <span
-                      key={`${dim}-${i}`}
-                      className="bg-card ring-border/70 shadow-soft inline-flex items-center gap-2 rounded-lg py-1.5 pr-3 pl-1.5 text-sm ring-1"
-                    >
+          <Card size="sm">
+            <CardContent className="space-y-3">
+              <h2 className="text-muted-foreground font-mono text-xs font-bold">
+                {strings.careers.hollandLabel}
+              </h2>
+              <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center sm:gap-5">
+                <HexagonMark
+                  showLetters
+                  highlight={codeDims}
+                  title={`${career.name} · ${codeDims.join("")}`}
+                  className="w-28 shrink-0"
+                />
+                <div className="flex flex-wrap justify-center gap-2 sm:justify-start">
+                  {codeDims.map((dim, i) => {
+                    const d = strings.riasec.dimensions[dim];
+                    return (
                       <span
-                        className={cn(
-                          "flex size-7 items-center justify-center rounded-md text-xs font-bold text-black",
-                          dimColors[dim].bg,
-                        )}
+                        key={`${dim}-${i}`}
+                        className="bg-background border-border inline-flex items-center gap-2 rounded-xl border-2 py-1.5 pr-3 pl-1.5 text-sm font-medium"
                       >
-                        {dim}
+                        <span
+                          className={cn(
+                            "flex size-7 items-center justify-center rounded-lg font-mono text-xs font-bold text-[#111113]",
+                            dimColors[dim].bg,
+                          )}
+                        >
+                          {dim}
+                        </span>
+                        {d.name}
                       </span>
-                      {d.name}
-                    </span>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          </div>
+            </CardContent>
+          </Card>
         )}
 
-        {/* รายละเอียด */}
+        {/* รายละเอียดอาชีพ */}
         {career.detail && (
           <Card>
             <CardContent className="space-y-2">
-              <h2 className="text-sm font-semibold">{strings.careers.aboutLabel}</h2>
-              <p className="text-sm leading-relaxed">{career.detail}</p>
+              <h2 className="font-heading text-base font-bold">{strings.careers.aboutLabel}</h2>
+              <p className="text-sm leading-relaxed sm:text-base">{career.detail}</p>
             </CardContent>
           </Card>
         )}
 
         {/* สาขาที่เกี่ยวข้อง */}
         {relatedMajors.length > 0 && (
-          <div className="space-y-3">
+          <section className="space-y-3">
             <div className="space-y-1">
-              <h2 className="text-lg font-semibold">{strings.careers.relatedMajors}</h2>
+              <h2 className="text-lg font-bold">{strings.careers.relatedMajors}</h2>
               <p className="text-muted-foreground text-sm">{strings.careers.relatedMajorsDesc}</p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               {relatedMajors.map((m) => (
-                <Link key={m.slug} href={`/majors/${m.slug}`} className="block">
+                <Link
+                  key={m.slug}
+                  href={
+                    parsedFrom?.success
+                      ? `/majors/${m.slug}?from=${encodeURIComponent(parsedFrom.data)}`
+                      : `/majors/${m.slug}`
+                  }
+                  className="block"
+                >
                   <Card interactive size="sm" className="h-full min-h-11">
-                    <CardContent>
-                      <p className="leading-tight font-medium">{m.name}</p>
+                    <CardContent className="space-y-1">
+                      <p className="font-heading leading-snug font-bold">{m.name}</p>
                       {m.university && (
                         <p className="text-muted-foreground text-xs">{m.university}</p>
                       )}
@@ -148,8 +174,25 @@ export default async function CareerDetailPage({ params }: Props) {
                 </Link>
               ))}
             </div>
-          </div>
+          </section>
         )}
+
+        {/* Conversion CTA สำหรับคนเข้าตรงจาก Google หรืออยากเช็กความแมตช์ */}
+        <div className="relative overflow-hidden rounded-3xl border-2 border-[#2a2a30] bg-[#161618] p-6 text-[#FAF8F4]">
+          <HexagonMark className="pointer-events-none absolute -top-8 -right-8 w-36 opacity-20" />
+          <div className="relative space-y-4">
+            <div className="space-y-1">
+              <h2 className="text-lg font-bold sm:text-xl">{strings.careers.ctaTitle}</h2>
+              <p className="text-sm text-[#b8b6b0]">{strings.careers.ctaDesc}</p>
+            </div>
+            <Button variant="spark" asChild className="w-full sm:w-auto">
+              <Link href="/test">
+                {strings.careers.ctaTest}
+                <ArrowRight className="size-4" aria-hidden />
+              </Link>
+            </Button>
+          </div>
+        </div>
 
         {career.source && (
           <p className="text-muted-foreground text-xs">แหล่งอ้างอิง: {career.source}</p>
@@ -185,9 +228,14 @@ function DetailShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex flex-1 flex-col">
       <SiteHeader />
-      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-xl flex-1 px-4 py-8">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:px-6"
+      >
         {children}
       </main>
+      <SiteFooter />
     </div>
   );
 }

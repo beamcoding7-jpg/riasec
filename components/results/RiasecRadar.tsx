@@ -5,19 +5,18 @@ import type { RiasecDimension } from "@/types";
 
 import { dimColors } from "./dim-colors";
 
-// Radar/hexagon chart แบบ SVG เขียนเอง (CLAUDE.md §3) — RSC ล้วน ไม่มี client JS
-// a11y: role=img + aria-label สรุปตัวเลข (คู่กับแถบคะแนนใต้กราฟในหน้าผล)
+// Radar/hexagon chart แบบ SVG เขียนเอง (RSC ล้วน) — แสดงทั้งตัวอักษร + คะแนนตรงมุมแกน
+const WIDTH = 280;
+const HEIGHT = 250;
+const CX = WIDTH / 2;
+const CY = HEIGHT / 2;
+const MAX_R = 80;
+const LABEL_R = MAX_R + 24;
+const RINGS = [25, 50, 75, 100];
 
-const SIZE = 220; // viewBox
-const CENTER = SIZE / 2;
-const MAX_R = 82; // รัศมีวงนอกสุด (เผื่อระยะให้ label)
-const LABEL_R = MAX_R + 15;
-const RINGS = [25, 50, 75, 100]; // วงระดับคะแนน
-
-// จุดบนแกนที่ i (R บนสุด, ไล่ตามเข็มนาฬิกา R-I-A-S-E-C) ที่รัศมี radius
 function pointAt(index: number, radius: number): { x: number; y: number } {
   const angle = ((-90 + index * 60) * Math.PI) / 180;
-  return { x: CENTER + radius * Math.cos(angle), y: CENTER + radius * Math.sin(angle) };
+  return { x: CX + radius * Math.cos(angle), y: CY + radius * Math.sin(angle) };
 }
 
 function polygonPoints(radius: number): string {
@@ -52,78 +51,75 @@ export function RiasecRadar({ scores }: Props) {
 
   return (
     <svg
-      viewBox={`0 0 ${SIZE} ${SIZE}`}
-      className="mx-auto h-auto w-full max-w-[280px]"
+      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+      className="mx-auto h-auto w-full max-w-[320px]"
       role="img"
       aria-label={ariaLabel}
     >
-      {/* วงระดับคะแนน (rings) */}
+      {/* วงระดับคะแนน (25 / 50 / 75 / 100) */}
       {RINGS.map((level) => (
         <polygon
           key={level}
           points={polygonPoints((level / 100) * MAX_R)}
-          className="stroke-border/70 fill-none"
+          className="stroke-border fill-none"
           strokeWidth={1}
         />
       ))}
 
-      {/* เส้นแกนจากจุดศูนย์กลางไปแต่ละมุม */}
+      {/* เส้นแกน */}
       {dims.map(({ dim }, i) => {
         const end = pointAt(i, MAX_R);
         return (
           <line
             key={dim}
-            x1={CENTER}
-            y1={CENTER}
+            x1={CX}
+            y1={CY}
             x2={end.x}
             y2={end.y}
-            className="stroke-border/70"
+            className="stroke-border"
             strokeWidth={1}
           />
         );
       })}
 
-      {/* รูปคะแนนจริง — วาดเข้าจากจุดกึ่งกลาง (CSS, RSC-safe) */}
+      {/* พื้นที่คะแนนจริง */}
       <g className="radar-draw">
-        {/* รังสีสีประจำด้าน จากศูนย์กลางถึงจุดคะแนน — "เติม 6 สี" ให้กราฟมีชีวิต + ความยาว = คะแนน */}
         {dims.map(({ dim, dataPt }) => (
           <line
             key={`ray-${dim}`}
-            x1={CENTER}
-            y1={CENTER}
+            x1={CX}
+            y1={CY}
             x2={dataPt.x}
             y2={dataPt.y}
             className={dimColors[dim].stroke}
-            strokeWidth={2.5}
+            strokeWidth={3}
             strokeLinecap="round"
-            opacity={0.85}
+            opacity={0.9}
           />
         ))}
 
-        {/* รูปหลายเหลี่ยมของคะแนน — เส้นเชื่อมจุดยอด + พื้นทินต์บาง */}
         <polygon
           points={dataPolygon}
-          className="fill-primary/10 stroke-primary/50"
-          strokeWidth={1.5}
+          className="fill-primary/14 stroke-primary/70"
+          strokeWidth={2}
           strokeLinejoin="round"
         />
 
-        {/* จุดยอดแต่ละด้าน (สีประจำด้าน) + ขอบสีพื้นให้เด้ง */}
         {dims.map(({ dim, dataPt }) => (
           <circle
             key={dim}
             cx={dataPt.x}
             cy={dataPt.y}
-            r={4}
+            r={4.5}
             className={cn(dimColors[dim].fill, "stroke-card")}
             strokeWidth={1.5}
           />
         ))}
       </g>
 
-      {/* ตัวอักษรกำกับด้าน (สีประจำด้าน) */}
-      {dims.map(({ dim, meta, labelPt }) => {
-        const anchor = labelPt.x > CENTER + 4 ? "start" : labelPt.x < CENTER - 4 ? "end" : "middle";
+      {/* ป้ายมุม: ตัวอักษร + ตัวเลขคะแนนอ่านชัดทันที */}
+      {dims.map(({ dim, meta, value, labelPt }) => {
+        const anchor = labelPt.x > CX + 8 ? "start" : labelPt.x < CX - 8 ? "end" : "middle";
         return (
           <text
             key={dim}
@@ -131,9 +127,9 @@ export function RiasecRadar({ scores }: Props) {
             y={labelPt.y}
             textAnchor={anchor}
             dominantBaseline="middle"
-            className="fill-foreground text-[13px] font-bold"
+            className="fill-foreground font-mono text-[12px] font-bold"
           >
-            {meta.letter}
+            {meta.letter} · {value}
           </text>
         );
       })}
